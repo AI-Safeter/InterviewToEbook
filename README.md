@@ -8,8 +8,22 @@ Upload a recorded interview (Korean) and get an HTML e-book that chronicles one 
 - **Chapters** (up to 12; the interview's length decides), each opening with its years, the person's age and the place (e.g. "1955–1972 · 출생–17세 · 경북 안동"), a pull quote, and an **인터뷰에서** box with a real question and answer from the recording
 - **남기고 싶은 말** (their message to the family, verbatim), **연보** (timeline grouped by chapter, with ages) and **에필로그**
 
-- **Builder:** `/` (upload audio and press 전자책 만들기 → read, correct in 글 고치기, save as a file or PDF)
-- **Published books:** `/read?id=…` (read-only pages made with 발행하기)
+- **Builder:** `/` (upload audio and press 전자책 만들기; the finished book opens by itself)
+- **Your book:** `/book?id=…` (read, correct and add photos in 글 고치기, publish, save as a file or PDF)
+- **Published books:** `/read?id=…` (read-only pages made with 발행하기, for family and friends)
+
+## Using it
+
+1. Open the site and enter the access code (asked once per device).
+2. Drop or pick a recording (MP3, M4A, WAV and most other formats, up to 3 hours), fill in the book's details, pick a 문체 and press **전자책 만들기**. Transcription, proofreading, the outline and the chapters run in one go; if anything stops, **이어서 쓰기** continues from where it was.
+3. The book opens when it's done. Turn pages with 이전/다음, the arrow keys, a swipe, or the mouse wheel.
+4. **글 고치기** makes the text editable (changes save as you type):
+   - **모두 바꾸기** replaces a misheard name or word everywhere in the book.
+   - **사진 넣기** puts a photo after the paragraph you were editing; each photo has a caption, **작게 / 보통 / 크게** (half, three quarters or the full width of the text) and **사진 빼기**.
+5. **발행하기** gives a link anyone can read (no editing there). Publish again after more changes and the same link updates; **발행 취소** deletes it.
+6. **내 서재** lists your books; **파일로 저장** downloads one as a single `.html` file that works offline.
+
+Books are edited only in the browser that made them: open them from 내 서재 on that device. A published `/read` link and a saved file are for reading.
 
 ### Faithfulness
 
@@ -43,6 +57,10 @@ published copy in Vercel Blob ───▶ /read?id=… read-only page anyone wi
 - Each chapter is its own request, so no single function call comes close to the 300 s limit. The transcript is sent with prompt caching, so repeated calls for one book reuse it cheaply.
 - Books live in the browser that made them. Only a book you **발행** is stored on the server (Vercel Blob), and **발행 취소** deletes it. **파일로 저장** in 내 서재 downloads a single self-contained `.html` file you can send to family.
 - **사진 넣기** (in 글 고치기) adds a photo with a caption after the paragraph being edited. Photos are scaled down to 1600 px as JPEGs (no EXIF, so no location) and kept in the browser's IndexedDB; they go into the file made by **파일로 저장**, and to the server only with **발행하기** (under the book's own folder, removed by **발행 취소**).
+- **What is stored where:**
+  - In your browser: books (localStorage), their photos (IndexedDB), a book in progress, and the access code.
+  - On the server (Vercel Blob): only books you publish, with their photos, until 발행 취소; published pages are marked `noindex`. Also tiny files that count wrong access codes (named by a hash, never the address), deleted after a day.
+  - Never stored: recordings and transcripts. Recording pieces and the transcript are sent to the AI services only to be transcribed and written; the server logs keep token counts and short error codes, not the interview or the book.
 - A book in progress is saved after every step: if a chapter fails or the page is reloaded, **이어서 쓰기** continues where it stopped.
 - A model that loops or returns broken JSON is skipped and the request is retried on the next model.
 
@@ -90,8 +108,8 @@ npm run dev:mock              # no keys needed: fake transcription and writing, 
 ```
 public/
   index.html            builder page
-  book.html             reader
-  read.html             published book page
+  book.html             your book: reader with 글 고치기 and 발행하기
+  read.html             published book page (read-only)
   books/sample.json     sample book (fictional), used as fake output with MOCK_AI=1
   assets/
     builder.js          upload → transcribe → outline → chapters → save
@@ -113,7 +131,8 @@ api/
   _lib/writer.js        prompts, JSON schemas, output clean-up and checks
   _lib/verify.js        checks that quotations appear in the transcript
   _lib/openrouter.js    writing calls to Nous and OpenRouter
-  _lib/http.js          access code, streaming responses, error messages
+  _lib/access.js        access code check, with the 20-try lockout
+  _lib/http.js          streaming responses, error messages, log summaries
   _lib/mock.js          fake responses for MOCK_AI=1
 scripts/dev-server.js   local server that mimics Vercel's routing
 ```
